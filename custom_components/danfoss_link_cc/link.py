@@ -12,6 +12,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import secrets
 import socket
 import struct
@@ -19,6 +20,8 @@ import time
 
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+_LOGGER = logging.getLogger(__name__)
 
 RELAYS = ("mdg-danfoss.hosted.trifork.com", "77.66.11.90", "5.179.92.180")
 CTL_MAGIC, ROUTING_MAGIC, PACE_MAGIC = 4036857000, 4036856981, 4036856999
@@ -468,8 +471,10 @@ class _Session:
         for host in RELAYS:
             try:
                 self.socks.append(_connect(host, 443))
+                _LOGGER.debug("Connected to relay %s", host)
                 break
-            except OSError:
+            except OSError as err:
+                _LOGGER.debug("Relay %s unreachable: %r", host, err)
                 continue
         else:
             raise LinkError("cannot reach the Danfoss/Trifork relay")
@@ -561,6 +566,18 @@ def pair(code, name="Home Assistant"):
 
 def request(entry, method, uri, body=None):
     """One request to the panel's REST API (e.g. GET /api/world); returns the JSON content."""
+    _LOGGER.debug("%s %s: start", method, uri)
+    started = time.monotonic()
+    try:
+        content = _request(entry, method, uri, body)
+    except LinkError as err:
+        _LOGGER.debug("%s %s: failed after %.2fs: %s", method, uri, time.monotonic() - started, err)
+        raise
+    _LOGGER.debug("%s %s: ok in %.2fs", method, uri, time.monotonic() - started)
+    return content
+
+
+def _request(entry, method, uri, body):
     cert = base64.b64decode(entry["cert"])
     session = _Session(cert, int(entry["key"], 16), peer=entry["panel_id"])
     try:

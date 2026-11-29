@@ -18,11 +18,13 @@
   },
   "entity": {
     "binary_sensor": {
-      "battery": { "name": "Battery" }
+      "battery": { "name": "Battery" },
+      "connected": { "name": "Connected" }
     },
     "sensor": {
       "state": { "name": "State" },
-      "alarms": { "name": "Alarms" }
+      "alarms": { "name": "Alarms" },
+      "last_update": { "name": "Last update" }
     }
   }
 }
